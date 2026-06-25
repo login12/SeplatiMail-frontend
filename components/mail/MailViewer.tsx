@@ -9,6 +9,7 @@ import { mailService } from '@/services/mail.service';
 export default function MailViewer() {
   const { selectedMessage, isLoadingMessage, currentFolder, setComposeOpen, deleteMessage, setSelectedMessage } = useMailStore();
   const [renderedBodyHtml, setRenderedBodyHtml] = useState<string | undefined>();
+  const effectiveFolder = selectedMessage?.folderPath ?? currentFolder;
 
   const inlineImageIds = useMemo(
     () => getBodyImageAttachmentIds(selectedMessage?.bodyHtml, selectedMessage?.attachments),
@@ -28,7 +29,7 @@ export default function MailViewer() {
       const result = await rewriteInlineImages(
         selectedMessage.bodyHtml,
         selectedMessage.uid,
-        currentFolder,
+        effectiveFolder,
         selectedMessage.attachments
       );
 
@@ -44,7 +45,7 @@ export default function MailViewer() {
       cancelled = true;
       objectUrls.forEach((url) => URL.revokeObjectURL(url));
     };
-  }, [currentFolder, selectedMessage]);
+  }, [effectiveFolder, selectedMessage]);
 
   if (isLoadingMessage) {
     return (
@@ -110,7 +111,7 @@ export default function MailViewer() {
         </button>
         <button 
           className="icon-btn"
-          onClick={() => deleteMessage(selectedMessage.uid)}
+          onClick={() => deleteMessage(selectedMessage.uid, effectiveFolder)}
           data-tooltip="Excluir"
         >
           <Trash2 size={18} />
@@ -162,7 +163,7 @@ export default function MailViewer() {
               {visibleAttachments.map(att => (
                 <a
                   key={att.id}
-                  href={mailService.getMessagePartUrl(selectedMessage.uid, currentFolder, att.id)}
+                  href={mailService.getMessagePartUrl(selectedMessage.uid, effectiveFolder, att.id)}
                   target="_blank"
                   rel="noreferrer"
                   style={{
@@ -182,7 +183,7 @@ export default function MailViewer() {
                   {att.mimeType.startsWith('image/') ? (
                     // eslint-disable-next-line @next/next/no-img-element
                     <img
-                      src={mailService.getMessagePartUrl(selectedMessage.uid, currentFolder, att.id)}
+                      src={mailService.getMessagePartUrl(selectedMessage.uid, effectiveFolder, att.id)}
                       alt={normalizeAttachmentName(att.filename)}
                       style={{
                         width: '56px',

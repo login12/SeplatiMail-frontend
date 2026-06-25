@@ -21,9 +21,10 @@ export default function MailItem({ message, checked, onToggleChecked, isTrash = 
 
   const handleSelect = () => {
     if (!isSelected) {
-      loadMessage(message.uid);
+      loadMessage(message.uid, message.folderPath);
     }
   };
+  const sourceFolder = message.folderPath;
 
   return (
     <div 
@@ -49,7 +50,7 @@ export default function MailItem({ message, checked, onToggleChecked, isTrash = 
           className={`star-btn ${message.isStarred ? 'starred' : ''}`}
           onClick={(event) => {
             event.stopPropagation();
-            toggleStar(message.uid);
+            toggleStar(message.uid, sourceFolder);
           }}
           data-tooltip={message.isStarred ? 'Remover estrela' : 'Marcar com estrela'}
           aria-label={message.isStarred ? 'Remover estrela' : 'Marcar com estrela'}
@@ -87,7 +88,7 @@ export default function MailItem({ message, checked, onToggleChecked, isTrash = 
       <div className="mail-item-actions" onClick={(e) => e.stopPropagation()}>
         <button 
           className="icon-btn" 
-          onClick={() => message.isRead ? markAsUnread(message.uid) : markAsRead(message.uid)}
+          onClick={() => message.isRead ? markAsUnread(message.uid, sourceFolder) : markAsRead(message.uid, sourceFolder)}
           data-tooltip={message.isRead ? 'Marcar como não lido' : 'Marcar como lido'}
         >
           {message.isRead ? <Mail size={16} /> : <MailOpen size={16} />}
@@ -96,7 +97,7 @@ export default function MailItem({ message, checked, onToggleChecked, isTrash = 
         {!isTrash && (
           <button
             className="icon-btn"
-            onClick={() => deleteMessage(message.uid)}
+            onClick={() => deleteMessage(message.uid, sourceFolder)}
             data-tooltip="Excluir"
           >
             <Trash2 size={16} />

@@ -21,11 +21,11 @@ interface MailState {
 
   loadFolders: () => Promise<void>;
   loadMessages: (folder?: string, page?: number, options?: { preserveSelected?: boolean }) => Promise<void>;
-  loadMessage: (uid: number) => Promise<void>;
-  markAsRead: (uid: number) => Promise<void>;
-  markAsUnread: (uid: number) => Promise<void>;
-  toggleStar: (uid: number) => Promise<void>;
-  deleteMessage: (uid: number) => Promise<void>;
+  loadMessage: (uid: number, sourceFolder?: string) => Promise<void>;
+  markAsRead: (uid: number, sourceFolder?: string) => Promise<void>;
+  markAsUnread: (uid: number, sourceFolder?: string) => Promise<void>;
+  toggleStar: (uid: number, sourceFolder?: string) => Promise<void>;
+  deleteMessage: (uid: number, sourceFolder?: string) => Promise<void>;
   setComposeOpen: (open: boolean, replyTo?: MailMessage | null) => void;
   setCurrentFolder: (folder: string) => void;
   setSelectedMessage: (msg: MailMessage | null) => void;
@@ -76,8 +76,9 @@ export const useMailStore = create<MailState>((set, get) => ({
     }
   },
 
-  loadMessage: async (uid: number) => {
-    const folder = get().currentFolder;
+  loadMessage: async (uid: number, sourceFolder?: string) => {
+    const listFolder = get().currentFolder;
+    const folder = sourceFolder ?? listFolder;
     const cacheKey = `${folder}:${uid}`;
     const cachedMessage = get().messageCache[cacheKey];
 
@@ -89,12 +90,13 @@ export const useMailStore = create<MailState>((set, get) => ({
     set({ isLoadingMessage: true });
     try {
       const message = await mailService.getMessage(uid, folder);
+      const messageWithFolder = { ...message, folderPath: message.folderPath ?? folder };
 
-      if (get().currentFolder !== folder) return;
+      if (get().currentFolder !== listFolder) return;
 
       set((state) => ({
-        selectedMessage: message,
-        messageCache: { ...state.messageCache, [cacheKey]: message },
+        selectedMessage: messageWithFolder,
+        messageCache: { ...state.messageCache, [cacheKey]: messageWithFolder },
         isLoadingMessage: false,
       }));
 
@@ -109,8 +111,8 @@ export const useMailStore = create<MailState>((set, get) => ({
     }
   },
 
-  markAsRead: async (uid: number) => {
-    await mailService.markAsRead(uid, get().currentFolder);
+  markAsRead: async (uid: number, sourceFolder?: string) => {
+    await mailService.markAsRead(uid, sourceFolder ?? get().currentFolder);
     set((state) => ({
       messages: state.messages.map((m) =>
         m.uid === uid ? { ...m, isRead: true } : m
@@ -118,8 +120,8 @@ export const useMailStore = create<MailState>((set, get) => ({
     }));
   },
 
-  markAsUnread: async (uid: number) => {
-    await mailService.markAsUnread(uid, get().currentFolder);
+  markAsUnread: async (uid: number, sourceFolder?: string) => {
+    await mailService.markAsUnread(uid, sourceFolder ?? get().currentFolder);
     set((state) => ({
       messages: state.messages.map((m) =>
         m.uid === uid ? { ...m, isRead: false } : m
@@ -127,11 +129,11 @@ export const useMailStore = create<MailState>((set, get) => ({
     }));
   },
 
-  toggleStar: async (uid: number) => {
+  toggleStar: async (uid: number, sourceFolder?: string) => {
     const message = get().messages.find((m) => m.uid === uid);
     if (!message) return;
     const newStarred = !message.isStarred;
-    await mailService.toggleStar(uid, get().currentFolder, newStarred);
+    await mailService.toggleStar(uid, sourceFolder ?? message.folderPath ?? get().currentFolder, newStarred);
     set((state) => ({
       messages: state.messages.map((m) =>
         m.uid === uid ? { ...m, isStarred: newStarred } : m
@@ -143,8 +145,8 @@ export const useMailStore = create<MailState>((set, get) => ({
     }));
   },
 
-  deleteMessage: async (uid: number) => {
-    await mailService.deleteMessage(uid, get().currentFolder);
+  deleteMessage: async (uid: number, sourceFolder?: string) => {
+    await mailService.deleteMessage(uid, sourceFolder ?? get().currentFolder);
     set((state) => ({
       messages: state.messages.filter((m) => m.uid !== uid),
       selectedMessage: state.selectedMessage?.uid === uid ? null : state.selectedMessage,

@@ -134,18 +134,18 @@ export default function MailPage({ params }: { params: Promise<{ folder: string 
 
   const markSelectedOrAllAsRead = async () => {
     const targets = selectedMessages.length > 0 ? selectedMessages : messages;
-    await Promise.all(targets.filter((message) => !message.isRead).map((message) => markAsRead(message.uid)));
+    await Promise.all(targets.filter((message) => !message.isRead).map((message) => markAsRead(message.uid, message.folderPath)));
     setMoreMenuOpen(false);
   };
 
   const markSelectedAsRead = async () => {
     if (selectedMessages.length === 0) return;
-    await Promise.all(selectedMessages.filter((message) => !message.isRead).map((message) => markAsRead(message.uid)));
+    await Promise.all(selectedMessages.filter((message) => !message.isRead).map((message) => markAsRead(message.uid, message.folderPath)));
   };
 
   const moveSelectedToTrash = async () => {
     if (selectedMessages.length === 0) return;
-    await mailService.moveMessages(selectedMessages.map((message) => message.uid), folderId, 'Trash');
+    await moveMessagesBySourceFolder(selectedMessages, folderId, 'Trash');
     setSelection({ folderId, keys: new Set() });
     await loadMessages(folderId, page, { preserveSelected: true });
   };
@@ -165,7 +165,7 @@ export default function MailPage({ params }: { params: Promise<{ folder: string 
 
   const moveSelectedTo = async (destinationFolder: string) => {
     if (selectedMessages.length === 0) return;
-    await mailService.moveMessages(selectedMessages.map((message) => message.uid), folderId, destinationFolder);
+    await moveMessagesBySourceFolder(selectedMessages, folderId, destinationFolder);
     setMoveMenuOpen(false);
     setSelection({ folderId, keys: new Set() });
     await loadMessages(folderId, page, { preserveSelected: true });
@@ -342,8 +342,25 @@ export default function MailPage({ params }: { params: Promise<{ folder: string 
 
 function getMessageRowKey(
   folderId: string,
-  message: { uid: number; messageId?: string; date?: string },
+  message: { uid: number; folderPath?: string; messageId?: string; date?: string },
   index: number
 ) {
-  return `${folderId}:${message.uid}:${message.messageId || message.date || 'no-id'}:${index}`;
+  return `${folderId}:${message.folderPath || 'current'}:${message.uid}:${message.messageId || message.date || 'no-id'}:${index}`;
+}
+
+async function moveMessagesBySourceFolder(
+  messages: Array<{ uid: number; folderPath?: string }>,
+  fallbackFolder: string,
+  destinationFolder: string
+) {
+  const groups = new Map<string, number[]>();
+
+  for (const message of messages) {
+    const sourceFolder = message.folderPath ?? fallbackFolder;
+    groups.set(sourceFolder, [...(groups.get(sourceFolder) ?? []), message.uid]);
+  }
+
+  await Promise.all(
+    [...groups.entries()].map(([sourceFolder, uids]) => mailService.moveMessages(uids, sourceFolder, destinationFolder))
+  );
 }
